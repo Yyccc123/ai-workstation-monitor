@@ -1,0 +1,18 @@
+{
+  "antigravity_brain_dir": "~/.gemini/antigravity/brain",
+  "codex_sessions_dir": "~/.codex/sessions",
+  "keep_awake_status_json": "",
+  "lookback_days": 7,
+  "task_rules": [
+    { "keyword": "quant", "label": "Quant / Research" },
+    { "keyword": "train", "label": "Model Training" },
+    { "keyword": "eval", "label": "Evaluation" },
+    { "keyword": "audit", "label": "Batch Audit" }
+  ],
+  "process_categories": [
+    { "keyword": "train", "label": "Train" },
+    { "keyword": "quant", "label": "Quant" },
+    { "keyword": "eval", "label": "Eval" },
+    { "keyword": "worker", "label": "Worker" }
+  ]
+}

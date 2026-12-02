@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+config.json
+monitor_state.json
+*.log
+.venv/
+venv/
