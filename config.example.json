@@ -1,6 +1,7 @@
 {
   "antigravity_brain_dir": "~/.gemini/antigravity/brain",
   "codex_sessions_dir": "~/.codex/sessions",
+  "claude_projects_dir": "~/.claude/projects",
   "keep_awake_status_json": "",
   "lookback_days": 7,
   "task_rules": [

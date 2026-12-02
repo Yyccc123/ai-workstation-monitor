@@ -15,9 +15,9 @@ Features:
 from __future__ import annotations
 
 import ctypes
-import ctypes.wintypes as wintypes
 import json
 import os
+import platform
 import queue
 import shutil
 import subprocess
@@ -29,6 +29,9 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox
 from typing import Any
+
+if sys.platform == "win32":
+    import ctypes.wintypes as wintypes
 
 import psutil
 
@@ -152,7 +155,21 @@ TOKEN_REFRESH_INTERVAL_SEC = 20.0
 DISK_REFRESH_EVERY_N = 8
 MAX_TASK_SLOTS = 6
 MAX_TOK_ROWS = 5
-TARGET_PROC_NAMES = {"python.exe", "pythonw.exe", "codex.exe", "tectonic.exe", "typst.exe"}
+TARGET_PROC_NAMES = {
+    "python.exe",
+    "pythonw.exe",
+    "python",
+    "python3",
+    "codex.exe",
+    "codex",
+    "claude",
+    "tectonic.exe",
+    "tectonic",
+    "typst.exe",
+    "typst",
+}
+UI_FONT = "Microsoft YaHei UI" if sys.platform == "win32" else ("PingFang SC" if sys.platform == "darwin" else "DejaVu Sans")
+MONO_FONT = "Consolas" if sys.platform == "win32" else ("Menlo" if sys.platform == "darwin" else "DejaVu Sans Mono")
 
 
 def _find_nvidia_smi() -> str | None:
@@ -194,6 +211,12 @@ def _run_hidden(cmd: list[str], timeout: float = 3.0) -> str:
 def get_gpu_info() -> dict[str, Any]:
     global _LAST_GOOD_GPU
     if not NVIDIA_SMI_EXE:
+        if sys.platform == "darwin":
+            brand = _run_hidden(["sysctl", "-n", "machdep.cpu.brand_string"], timeout=1.5)
+            return {
+                "available": False,
+                "mac_chip": brand or platform.machine(),
+            }
         return {"available": False}
     out = _run_hidden(
         [
@@ -249,21 +272,33 @@ def get_keep_awake_info(status_path: str) -> dict[str, Any]:
 
 def get_disks_info() -> list[dict[str, Any]]:
     disks: list[dict[str, Any]] = []
+    seen_mounts: set[str] = set()
     for part in psutil.disk_partitions(all=False):
-        if "cdrom" in part.opts.lower() or not part.fstype:
+        opts = part.opts.lower()
+        if "cdrom" in opts or not part.fstype:
             continue
+        if sys.platform != "win32":
+            mp = part.mountpoint
+            if mp.startswith(("/System/Volumes", "/snap", "/boot", "/run", "/dev")):
+                continue
+            if mp in seen_mounts:
+                continue
+            seen_mounts.add(mp)
+            label = "/" if mp == "/" else Path(mp).name[:10]
+        else:
+            label = part.device.rstrip("\\")
         try:
             usage = psutil.disk_usage(part.mountpoint)
             disks.append(
                 {
-                    "drive": part.device.rstrip("\\"),
+                    "drive": label,
                     "free_gb": usage.free / (1024**3),
                     "pct": usage.percent,
                 }
             )
         except Exception:
             continue
-    return disks
+    return disks[:6]
 
 
 def _format_duration(seconds: float) -> str:
@@ -319,8 +354,8 @@ def get_background_tasks(my_pid: int, proc_rules: list[dict[str, str]]) -> dict[
             full_cmd = " ".join(cmdline)
             full_lower = full_cmd.lower()
 
-            if name == "codex.exe":
-                if " exec " in f" {full_lower} ":
+            if name in ("codex.exe", "codex", "claude"):
+                if " exec " in f" {full_lower} " or name == "claude":
                     agent_exec_count += 1
                 continue
 
@@ -1007,7 +1042,11 @@ class AIWorkstationMonitor:
                 force_color=gpu_color,
             )
         else:
-            self._update_bar(self.gpu_bar, 0, "未检测到 NVIDIA GPU")
+            mac_chip = gpu.get("mac_chip")
+            if mac_chip:
+                self._update_bar(self.gpu_bar, s["cpu_pct"], f"{mac_chip} (Unified Memory)")
+            else:
+                self._update_bar(self.gpu_bar, 0, "未检测到 NVIDIA GPU")
 
         bat_txt = f"{s['battery_pct']}%" if s["battery_pct"] is not None else "台式机/无电池"
         plug_txt = "插电" if s["power_plugged"] else "电池"

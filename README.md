@@ -1,88 +1,85 @@
 # AI Workstation Monitor
 
-A lightweight, zero-flicker Windows desktop monitor for developers running local AI agents (Antigravity, Codex), Python training/quant jobs, and batch workers.
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0284C7)](#quick-start--快速上手)
+[![Python](https://img.shields.io/badge/python-3.10%2B-059669)](#quick-start--快速上手)
+[![License: MIT](https://img.shields.io/badge/License-MIT-64748B)](LICENSE)
 
-一款专为重度 AI Agent / 挂机跑脚本开发者打造的轻量级 Windows 桌面常驻监控工具（浅白色 Win11 风格，仅依赖 `psutil`）。
+**Lightweight cross-platform desktop HUD for AI developers**: monitor CPU, RAM, NVIDIA GPU temperature & VRAM, background Python / AI Agent workers, and **local LLM token usage** (Antigravity, Codex, Claude Code) in one clean, zero-flicker window.
+
+一款专为 **AI Agent / 量化研究 / 模型训练 / 批处理挂机开发者** 打造的轻量级跨平台桌面监控工具（Windows / macOS / Linux，浅白色极简风格，仅依赖 `psutil`）。
 
 ---
 
-## Features / 核心特性
+## Why This Instead of Task Manager? / 和任务管理器有什么区别？
 
-- **Hardware & GPU HUD / 一屏硬件监控**
-  - Real-time CPU, RAM, NVIDIA GPU (**temperature**, utilization, VRAM via `nvidia-smi`), disk free space (auto warning when low), and power status.
-- **Background Script & Agent Tracker / 后台脚本与并发看板**
-  - Unlike Windows Task Manager (which only shows anonymous `python.exe` rows), automatically parses command lines to display script names, custom categories, memory usage, uptime, and active headless Agent concurrency. Click any row to inspect its full command line.
-- **Local LLM Token Usage Dashboard / 本地 Token 消耗统计**
-  - Built-in incremental `mtime + size` cached scanner (~50ms warm refresh) for local Antigravity and Codex session logs.
-  - **By Time Window**: Instant toggle between `Last 1h` / `Today` / `Last 7d` (Total, Net Non-Cached, Output, Cache Hit Rate) + **Last 6 Hours** hourly bar chart.
-  - **By Model & Task**: Top models and task categories with percentage bars and output breakdown.
-- **Smooth & Unobtrusive / 丝滑不打扰**
-  - Pre-allocated reusable UI widgets (zero destroy/rebuild flicker).
-  - Global **`Alt + Q`** hotkey (native Win32 `RegisterHotKey`, no keyboard hook) to toggle show/hide anywhere.
-  - Native minimize, always-on-top toggle, translucent mode, and 1-line compact bar mode.
-  - Auto-sleeps background polling when hidden or minimized (near-zero CPU usage).
+| Capability | OS Task Manager / Activity Monitor | AI Workstation Monitor |
+| :--- | :--- | :--- |
+| **Identify Python / Agent scripts** | Only shows anonymous `python.exe` / `python3` rows | Parses command lines into **script name, category tag, memory, uptime, and Agent concurrency** |
+| **Local LLM Token Tracker** | None | Real-time **1h / Today / 7d** breakdown, **last 6h hourly bars**, **by model**, and **by task** (Antigravity + Codex + Claude Code) |
+| **Single-screen Hardware HUD** | Requires switching tabs for CPU / RAM / GPU / Disks | One compact card with **GPU temp**, VRAM, all drives (auto low-space warning), and power status |
+| **Zero-overhead Toggle** | Heavy window | Global **`Alt + Q`** (Windows) show/hide, 1-line compact bar, auto-sleeps polling when hidden |
+
+---
+
+## Supported AI Coding & Agent Ecosystems / 支持的本地 Token 生态
+
+- **Google Antigravity** (`~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`)
+- **OpenAI Codex CLI / App** (`~/.codex/sessions/YYYY/MM/DD/*.jsonl` or `$CODEX_HOME/sessions`)
+- **Anthropic Claude Code** (`~/.claude/projects/*/*.jsonl`)
+
+> Uses incremental `(mtime_ns, size)` caching: warm refreshes take **~50 ms** and never block the UI.
 
 ---
 
 ## Quick Start / 快速上手
 
-### 1. Install Dependency / 安装依赖
-
-Requires Python 3.10+ on Windows (`tkinter` is included in standard Windows Python):
+### 1. Clone & Install
 
 ```bash
+git clone https://github.com/Yyccc123/ai-workstation-monitor.git
+cd ai-workstation-monitor
 pip install -r requirements.txt
 ```
 
-### 2. Run / 启动运行
+### 2. Launch / 按平台启动
 
-- **Direct run**:
+- **Windows (Silent, No Console / 无黑框常驻)**:
+  Double-click `start_silent.vbs`, or run `pythonw -X utf8 monitor.py`.
+  Press **`Alt + Q`** anywhere to show/hide.
+- **macOS (Apple Silicon & Intel)**:
   ```bash
-  python -X utf8 monitor.py
+  chmod +x start_mac.command
+  ./start_mac.command
   ```
-- **Silent run (no console window / 无黑框常驻)**:
-  Double-click `start_silent.vbs`.
-
-### 3. Shortcuts & Controls / 快捷键与交互
-
-| Action | Control |
-| :--- | :--- |
-| Show / Hide window anywhere | **`Alt + Q`** |
-| Minimize to taskbar | Native `—` button |
-| Hide to background | Native `✕` button |
-| Quit completely | Bottom-right `退出监控` button |
-| Compact 1-line bar / Topmost / Translucent | Top toolbar buttons |
+- **Linux**:
+  ```bash
+  chmod +x start_linux.sh
+  ./start_linux.sh
+  ```
 
 ---
 
 ## Optional Configuration / 可选配置
 
-Copy `config.example.json` to `config.json` to customize session log directories or keyword-based task categories:
+Copy `config.example.json` to `config.json` to customize log paths or keyword-based task/process categories:
 
 ```json
 {
   "antigravity_brain_dir": "~/.gemini/antigravity/brain",
   "codex_sessions_dir": "~/.codex/sessions",
+  "claude_projects_dir": "~/.claude/projects",
   "keep_awake_status_json": "",
   "lookback_days": 7,
   "task_rules": [
     { "keyword": "quant", "label": "Quant / Research" },
     { "keyword": "train", "label": "Model Training" }
-  ],
-  "process_categories": [
-    { "keyword": "train", "label": "Train" },
-    { "keyword": "quant", "label": "Quant" }
   ]
 }
 ```
 
-> Environment variable `CODEX_HOME` is also automatically respected (`$CODEX_HOME/sessions`).
-
 ---
 
-## Auto-Start on Windows Login (Optional) / 开机自启（可选）
-
-Run in PowerShell (adjust path to your clone directory):
+## Auto-Start on Windows Login (Optional) / Windows 开机自启
 
 ```powershell
 $action = New-ScheduledTaskAction -Execute "pythonw.exe" -Argument '-X utf8 "C:\path\to\ai-workstation-monitor\monitor.py"'
@@ -92,6 +89,10 @@ Register-ScheduledTask -TaskName "AIWorkstationMonitor" -Action $action -Trigger
 ```
 
 ---
+
+## Keywords
+
+`ai-workstation-monitor` · `llm-token-tracker` · `antigravity` · `codex` · `claude-code` · `gpu-temperature-monitor` · `windows-desktop-widget` · `macos-system-monitor` · `python-process-monitor` · `developer-tools`
 
 ## License
 

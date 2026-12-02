@@ -74,6 +74,7 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
     default_cfg: dict[str, Any] = {
         "antigravity_brain_dir": str(Path.home() / ".gemini" / "antigravity" / "brain"),
         "codex_sessions_dir": str(Path.home() / ".codex" / "sessions"),
+        "claude_projects_dir": str(Path.home() / ".claude" / "projects"),
         "keep_awake_status_json": "",
         "lookback_days": 7,
         "task_rules": [
@@ -108,6 +109,7 @@ class TokenStatsEngine:
         self.lookback_days = int(self.config.get("lookback_days", 7))
         self.agy_brain_dir = Path(os.path.expanduser(str(self.config.get("antigravity_brain_dir", ""))))
         self.codex_sessions_dir = Path(os.path.expanduser(str(self.config.get("codex_sessions_dir", ""))))
+        self.claude_projects_dir = Path(os.path.expanduser(str(self.config.get("claude_projects_dir", ""))))
         self.task_rules: list[dict[str, str]] = list(self.config.get("task_rules", []))
         self._file_cache: dict[str, tuple[int, int, list[EventTuple]]] = {}
 
@@ -209,6 +211,36 @@ class TokenStatsEngine:
             pass
         return events
 
+    def _parse_claude_jsonl(self, path: Path) -> list[EventTuple]:
+        events: list[EventTuple] = []
+        try:
+            with path.open("r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if '"usage"' not in line:
+                        continue
+                    try:
+                        obj = json.loads(line)
+                    except Exception:
+                        continue
+                    msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
+                    usage = msg.get("usage") or obj.get("usage")
+                    if not isinstance(usage, dict):
+                        continue
+                    inp = int(usage.get("input_tokens") or 0)
+                    cinp = int(usage.get("cache_read_input_tokens") or 0) + int(usage.get("cache_creation_input_tokens") or 0)
+                    out = int(usage.get("output_tokens") or 0)
+                    tot = inp + cinp + out
+                    if tot <= 0:
+                        continue
+                    ts = _parse_iso_ts(obj.get("timestamp"))
+                    if ts is None:
+                        ts = path.stat().st_mtime
+                    model = _short_model(str(msg.get("model") or obj.get("model") or "claude-code"))
+                    events.append((ts, model, "Claude Code", tot, inp, cinp, out))
+        except Exception:
+            pass
+        return events
+
     def _get_cached_file_events(self, path: Path, parser_fn) -> list[EventTuple]:
         key = str(path)
         try:
@@ -255,6 +287,21 @@ class TokenStatsEngine:
                         all_events.extend(self._get_cached_file_events(fp, self._parse_codex_rollout))
                 except OSError:
                     continue
+
+        # 3. Claude Code sessions (~/.claude/projects/*/*.jsonl)
+        if self.claude_projects_dir.is_dir():
+            try:
+                for proj_dir in self.claude_projects_dir.iterdir():
+                    if not proj_dir.is_dir():
+                        continue
+                    for fp in proj_dir.glob("*.jsonl"):
+                        try:
+                            if fp.stat().st_mtime >= cutoff_ts:
+                                all_events.extend(self._get_cached_file_events(fp, self._parse_claude_jsonl))
+                        except OSError:
+                            continue
+            except OSError:
+                pass
 
         return all_events
 
